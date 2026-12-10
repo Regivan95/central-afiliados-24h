@@ -25,9 +25,19 @@ export function AutomationSettings({supabase}) {
     </div>
     <button className="primary" type="submit" disabled={busy} style={{justifySelf:'start',maxWidth:'100%',whiteSpace:'normal'}}>{busy?'Salvando...':'Salvar mantendo desativada'}</button>
    </form>}
-   {config&&<div style={{border:'1px solid #ddd',padding:16,borderRadius:10}}><h3>Publicação manual</h3><p>Chave: {config.manual_ativo?'Habilitada':'Desativada'} · servidor em simulação</p><button type="button" className="primary" disabled={busy||config.manual_ativo} onClick={()=>manual(true)}>Habilitar chave manual</button> <button type="button" className="secondary" style={{color:'#b91c1c'}} disabled={busy} onClick={()=>manual(false)}>Bloqueio emergencial</button><p>O bloqueio impede novos envios pela interface controlada; não cancela solicitações já enviadas.</p></div>}
+   {config&&<div style={{border:'1px solid #ddd',padding:16,borderRadius:10}}><h3>Publicação manual</h3><Availability supabase={supabase}/><p>Chave: {config.manual_ativo?'Habilitada':'Desativada'} · servidor em simulação</p><button type="button" className="primary" disabled={busy||config.manual_ativo} onClick={()=>manual(true)}>Habilitar chave manual</button> <button type="button" className="secondary" style={{color:'#b91c1c'}} disabled={busy} onClick={()=>manual(false)}>Bloqueio emergencial</button><p>O bloqueio impede novos envios pela interface controlada; não cancela solicitações já enviadas.</p></div>}
    {busy&&!config&&<p>Carregando configurações...</p>}
    <p role="status" aria-live="polite" style={{margin:0}}>{message}</p>
   </section>
  );
+}
+
+function Availability({supabase}){
+ const [snapshot,setSnapshot]=useState(null),[tick,setTick]=useState(0),[failed,setFailed]=useState(false);
+ useEffect(()=>{let alive=true,busy=false;async function load(){if(busy)return;busy=true;try{const {data,error}=await supabase.rpc('disponibilidade_manual');if(error||!data)throw Error();if(alive){setSnapshot({...data,received:performance.now()});setFailed(false)}}catch{if(alive)setFailed(true)}finally{busy=false}}load();const poll=setInterval(load,5000),clock=setInterval(()=>setTick(v=>v+1),1000);return()=>{alive=false;clearInterval(poll);clearInterval(clock)}},[supabase]);
+ if(!snapshot||failed)return <p role="status">{failed?'Disponibilidade não confirmada.':'Consultando disponibilidade...'}</p>;
+ const remaining=Math.max(0,Math.ceil((Date.parse(snapshot.proxima)-Date.parse(snapshot.agora)-(performance.now()-snapshot.received))/1000));
+ const clock=[Math.floor(remaining/3600),Math.floor(remaining%3600/60),remaining%60].map(n=>String(n).padStart(2,'0')).join(':');
+ const status=!snapshot.valido?'Configuração inválida':snapshot.automacao?'Automação geral ativa':snapshot.fila?'Fila ocupada':remaining?'Aguardando intervalo ou limite diário':!snapshot.manual?'Chave manual desativada':'Elegível para validação';
+ return <div style={{background:'#f5f3ff',padding:16,borderRadius:10,margin:'12px 0'}}><small>Tempo até o fim da restrição temporal</small><div style={{fontSize:32,fontWeight:700,fontVariantNumeric:'tabular-nums'}}>{clock}</div><p>Próximo horário estimado: {new Date(snapshot.proxima).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})} (Brasília)</p><p>Publicações hoje: {snapshot.total} / {snapshot.limite}</p><p role="status">{status} · Envio real bloqueado no servidor</p><small>Estimativa atualizada pelo servidor a cada 5 segundos. A fila e a validação final podem impedir o envio.</small></div>
 }
