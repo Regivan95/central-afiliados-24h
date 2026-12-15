@@ -49,7 +49,7 @@ function App() {
       <div className="brand"><div className="brand-mark"><Megaphone size={22}/></div><div><b>Central de Afiliados</b><small>24H · PAINEL</small></div><button className="close-menu" onClick={()=>setMenuOpen(false)}><X/></button></div>
       <div className="nav-label">MENU PRINCIPAL</div>
       {nav.map(n=><button key={n.name} className={'nav-item '+(page===n.name?'active':'')} onClick={()=>{setPage(n.name);setMenuOpen(false)}}><n.icon size={18}/>{n.name}</button>)}
-      <div className="sidebar-bottom"><div className="status-dot"/> Painel em nuvem · versão 0.6.0</div>
+      <div className="sidebar-bottom"><div className="status-dot"/> Painel em nuvem · versão 0.7.0</div>
     </aside>
     {menuOpen && <div className="scrim" onClick={()=>setMenuOpen(false)}/>}
     <main className="main">
@@ -57,7 +57,7 @@ function App() {
       <div className="content">
         {page==='Visão geral' && <>
           <section className="welcome"><div><span className="eyebrow light">SEU NEGÓCIO DE AFILIADOS, ORGANIZADO</span><h2>Bom trabalho! 👋<br/>Vamos movimentar suas ofertas?</h2><p>Gerencie seus produtos e prepare conteúdos para divulgar seus links.</p><button className="primary light-btn" onClick={()=>setModal(true)}><Plus size={17}/> Cadastrar produto</button></div><div className="welcome-art"><div className="art-circle"><ShoppingBag size={65}/><Sparkles className="spark" size={26}/></div></div></section>
-          <DashboardMetrics/>
+          <ServerHealth/><DashboardMetrics/>
           <div className="stats-grid">
             <Stat icon={Package} label="Produtos cadastrados" value={items.length} color="purple"/>
             <Stat icon={ShoppingBag} label="Shopee" value={totalShopee} color="orange"/>
@@ -73,7 +73,7 @@ function App() {
         {page==='Histórico de publicações' && <PublicationHistory/>}
         {page==='Configurações' && <AutomationSettings supabase={supabase} />}
         {page==='Configurações' && <section className="section-card"><h3>Configurações do projeto</h3><p className="muted">Os novos produtos são armazenados no Supabase.</p><div className="notice"><Sparkles/><div><b>Automação em nuvem — próxima etapa</b><p>Para executar campanhas 24 horas sem depender do aparelho, será necessário configurar backend, banco de dados, credenciais oficiais e agendador.</p></div></div><div className="notice"><Smartphone/><div><b>Android e Windows</b><p>A interface é responsiva. A instalação como aplicativo será preparada em uma etapa posterior, após validar o painel.</p></div></div><div className="notice warning"><Settings/><div><b>Publicação em redes sociais</b><p>Nenhuma publicação é enviada automaticamente nesta versão. As integrações dependerão das APIs e permissões oficiais de cada canal.</p></div></div><button className="secondary" disabled={busy} onClick={importLocal}>Importar produtos deste navegador</button></section>}
-        <footer>Central de Afiliados 24H <span>·</span> MVP 0.6.0 <span>·</span> Feito para organizar suas ofertas</footer>
+        <footer>Central de Afiliados 24H <span>·</span> MVP 0.7.0 <span>·</span> Feito para organizar suas ofertas</footer>
       </div>
     </main>
     {modal&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setModal(false)}}><form className="modal" style={{maxHeight:"90vh",overflowY:"auto"}} onSubmit={add}><div className="modal-head"><div><span className="eyebrow">CATÁLOGO</span><h2>Cadastrar produto</h2></div><button type="button" className="icon-btn" onClick={()=>setModal(false)}><X/></button></div><label>Nome do produto *</label><input required autoFocus value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="Ex.: Fone Bluetooth sem fio"/><label>Plataforma</label><select value={form.platform} onChange={e=>setForm({...form,platform:e.target.value})}><option>Shopee</option><option>Mercado Livre</option></select><label>Preço (R$)</label><input value={form.price} onChange={e=>setForm({...form,price:e.target.value})} placeholder="Ex.: 59,90"/><label>Categoria</label><input value={form.category} onChange={e=>setForm({...form,category:e.target.value})} placeholder="Ex.: Eletrônicos"/><label>Link de afiliado *</label><input required type="url" value={form.url} onChange={e=>setForm({...form,url:e.target.value})} placeholder="https://..."/><label>URL da imagem do produto (opcional)</label><input type="url" value={form.imageUrl} onChange={e=>setForm({...form,imageUrl:e.target.value})} placeholder="https://.../foto.jpg"/>{httpsImage(form.imageUrl)&&<ProductImage key={form.imageUrl} url={form.imageUrl} name={form.name} size={100}/>}<div className="modal-actions"><button type="button" className="secondary" onClick={()=>setModal(false)}>Cancelar</button><button className="primary" type="submit"><Check size={16}/> Salvar produto</button></div></form></div>}
@@ -82,6 +82,12 @@ function App() {
 }
 function httpsImage(value){try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null}catch{return null}}
 function ProductImage({url,name,size}){const [failed,setFailed]=useState(false);return failed?<span title="Imagem indisponível"><Package size={19}/></span>:<img src={httpsImage(url)} alt={name||'Imagem do produto'} referrerPolicy="no-referrer" onError={()=>setFailed(true)} style={{width:size,height:size,objectFit:'contain',borderRadius:8}}/>}
+
+function ServerHealth(){
+ const [data,setData]=useState(null),[error,setError]=useState(false);
+ useEffect(()=>{let alive=true,busy=false;async function refresh(){if(busy)return;busy=true;try{const r=await supabase.rpc('saude_automacao');if(r.error||!r.data)throw Error();if(alive){setData(r.data);setError(false)}}catch{if(alive)setError(true)}finally{busy=false}}refresh();const timer=setInterval(refresh,15000);return()=>{alive=false;clearInterval(timer)}},[]);
+ return <section className="section-card"><h3>Saúde do servidor em nuvem</h3><p role="status">{error?'Consulta indisponível — estado atual desconhecido.':!data?'Consultando servidor...':data.online?'Servidor operacional':'Servidor sem confirmação recente'}</p>{data&&!error&&<><div className="stats-grid"><Stat icon={Check} label="Execuções bem-sucedidas (24h)" value={data.sucessos_24h} color="green"/><Stat icon={X} label="Falhas (24h)" value={data.falhas_24h} color="orange"/><Stat icon={Megaphone} label="Envios incertos" value={data.envios_incertos} color="orange"/></div><p>Agendador: {data.cron_ativo?'Ativo':'Inativo'} · Último sucesso: {data.ultima_execucao?new Date(data.ultima_execucao).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Sem registro'} (Brasília)</p>{data.envios_incertos>0&&<p role="alert">Não reenvie publicações sem conciliar o resultado no Facebook.</p>}</>}<small>Atualização a cada 15 segundos. Servidor online não significa envio autorizado.</small></section>;
+}
 
 function DashboardMetrics(){
  const [snapshot,setSnapshot]=useState(null),[failed,setFailed]=useState(false);
